@@ -4,7 +4,7 @@
 #include <vector>
 #include <random>
 
-
+#define ILOSC 8
 
 enum class Ekran
 {
@@ -18,12 +18,13 @@ class Gracz
 private:
     sf::RectangleShape cialo;
     sf::RectangleShape niecialo;
+    sf::Clock zegar;
 
 public:
-    Gracz() : cialo({50.f, 50.f}), niecialo({5.f, 5.f})
+    Gracz(float x, float y, sf::Color color) : cialo({50.f, 50.f}), niecialo({5.f, 5.f})
     {
-        cialo.setFillColor(sf::Color(100, 0, 255));
-        cialo.setPosition(sf::Vector2f((float)(std::rand() % 750)+50.f, (float)(std::rand() % 550)+50.f));
+        cialo.setFillColor(color);
+        cialo.setPosition(sf::Vector2f(x, y));
         niecialo.setPosition(sf::Vector2f(cialo.getPosition()));
         sf::FloatRect c = cialo.getLocalBounds();
         cialo.setOrigin(sf::Vector2(c.position + c.size / 2.f));
@@ -46,6 +47,22 @@ public:
     {
         cialo.rotate(sf::degrees(x));
         niecialo.rotate(sf::degrees(x));
+    }
+    sf::Vector2f pozycja() const
+    {
+        return cialo.getPosition();
+    }
+    bool strzelanie()
+    {
+        if (zegar.getElapsedTime() > sf::seconds(0.2))
+        {
+            zegar.restart();
+            return true;
+        }
+        else
+        {
+            return false;
+        }
     }
     void rysuj(sf::RenderWindow &window)
     {
@@ -83,6 +100,48 @@ public:
     void rysuj(sf::RenderWindow &window)
     {
         window.draw(wielkosc);
+    }
+};
+
+class Asteroida
+{
+private:
+    sf::ConvexShape ksztalt;
+
+public:
+    Asteroida(float x, float y)
+    {
+        ksztalt.setPointCount(11);
+        ksztalt.setPoint(0, {-6.f, -20.f});
+        ksztalt.setPoint(1, {7.f, -19.f});
+        ksztalt.setPoint(2, {12.f, -11.f}); // wgniecenie
+        ksztalt.setPoint(3, {21.f, -6.f});
+        ksztalt.setPoint(4, {18.f, 7.f});
+        ksztalt.setPoint(5, {10.f, 11.f}); // wgniecenie
+        ksztalt.setPoint(6, {6.f, 20.f});
+        ksztalt.setPoint(7, {-8.f, 18.f});
+        ksztalt.setPoint(8, {-20.f, 9.f});
+        ksztalt.setPoint(9, {-15.f, -2.f}); // wgniecenie
+        ksztalt.setPoint(10, {-19.f, -11.f});
+
+        ksztalt.setFillColor(sf::Color::Transparent);
+        ksztalt.setOutlineColor(sf::Color::White);
+        ksztalt.setOutlineThickness(2.f);
+        ksztalt.setPosition(sf::Vector2f(x, y));
+    }
+    bool nadchodzi(const Asteroida &inna) const
+    {
+        sf::Vector2 roznica = ksztalt.getPosition() - inna.ksztalt.getPosition();
+        return roznica.length() < 48.f;
+    }
+
+    sf::Vector2f pozycja() const
+    {
+        return ksztalt.getPosition();
+    }
+    void rysuj(sf::RenderWindow &window)
+    {
+        window.draw(ksztalt);
     }
 };
 
@@ -139,7 +198,6 @@ int main()
         std::cout << "Failed to load font!" << std::endl;
         return 1;
     }
-    sf::Clock zegar;
     sf::Text gra(font, "Granie", 60u);
     gra.setFillColor(sf::Color::Green);
     gra.setPosition(sf::Vector2f(sf::Vector2u(300.f, 20.f)));
@@ -151,9 +209,52 @@ int main()
     Przycisk wyjdz(font, "WYJDZ", {300.f, 350.f});
     Przycisk wyjdzrog(font, "WYJDZ", {10.f, 540.f});
     Przycisk cofnij(font, "COFNIJ", {590.f, 540.f});
-    Gracz jedyny;
+    std::vector<Asteroida> asteroidy;
+    std::vector<Gracz> gracze;
+
     std::vector<Pocisk> pociski;
     Ekran ekran = Ekran::Menu;
+
+    while (asteroidy.size() < ILOSC)
+    {
+        Asteroida nowa((float)(std::rand() % 700) + 50.f, (float)(std::rand() % 500) + 50.f);
+        bool wolne = true;
+        for (auto &a : asteroidy)
+        {
+            if (a.nadchodzi(nowa))
+            {
+                wolne = false;
+                break;
+            }
+        }
+        if (wolne)
+        {
+            asteroidy.push_back(nowa);
+        }
+    }
+    while (gracze.size() < 2)
+    {
+        Gracz nowy((float)(std::rand() % 700) + 50.f, (float)(std::rand() % 500) + 50.f, gracze.size() == 0 ? sf::Color(255, 0, 0) : sf::Color(0, 255, 0));
+        bool wolne = true;
+        for (auto &a : asteroidy)
+        {
+            if ((nowy.pozycja() - a.pozycja()).length() < 60.f)
+            {
+                wolne = false;
+                break;
+            }
+        }
+        for (auto &g : gracze) {
+            if((nowy.pozycja() - g.pozycja()).length() < 72.f) {
+                wolne = false;
+                break;
+            }
+        }
+        if (wolne)
+            gracze.push_back(nowy);
+    }
+    Gracz &jedyny = gracze[0];
+    Gracz &drugi = gracze[1];
     while (window.isOpen())
     {
         if (ekran == Ekran::Gra)
@@ -178,13 +279,34 @@ int main()
                 jedyny.obrot(15);
             }
 
-            if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Space))
+            if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Space) && jedyny.strzelanie())
             {
-                if (zegar.getElapsedTime() > sf::seconds(0.2))
-                {
                     pociski.emplace_back(jedyny.wylot(), jedyny.kierunek(14.f));
-                    zegar.restart();
-                }
+            }
+            // 2 gracz##################################################################################################
+            if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Up))
+            {
+                drugi.ruch(7);
+            }
+
+            if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Left))
+            {
+                drugi.obrot(-15);
+            }
+
+            if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Down))
+            {
+                drugi.ruch(-7);
+            }
+
+            if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Right))
+            {
+                drugi.obrot(15);
+            }
+
+            if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::P) && drugi.strzelanie())
+            {
+                    pociski.emplace_back(drugi.wylot(), drugi.kierunek(14.f));
             }
 
             for (auto &p : pociski)
@@ -199,37 +321,37 @@ int main()
                 window.close();
             if (ekran == Ekran::Menu)
             {
-                if (start.klikniety(*event,window))
+                if (start.klikniety(*event, window))
                 {
                     std::cout << "START!" << std::endl;
                     ekran = Ekran::Gra;
                 }
-                if (info.klikniety(*event,window))
+                if (info.klikniety(*event, window))
                 {
                     std::cout << "INFO!" << std::endl;
                     ekran = Ekran::Info;
                 }
-                if (wyjdz.klikniety(*event,window))
+                if (wyjdz.klikniety(*event, window))
                     window.close();
             }
             if (ekran == Ekran::Info)
             {
-                if (cofnij.klikniety(*event,window))
+                if (cofnij.klikniety(*event, window))
                 {
                     std::cout << "COFNIJ!" << std::endl;
                     ekran = Ekran::Menu;
                 }
-                if (wyjdzrog.klikniety(*event,window))
+                if (wyjdzrog.klikniety(*event, window))
                     window.close();
             }
             if (ekran == Ekran::Gra)
             {
-                if (cofnij.klikniety(*event,window))
+                if (cofnij.klikniety(*event, window))
                 {
                     std::cout << "COFNIJ!" << std::endl;
                     ekran = Ekran::Menu;
                 }
-                if (wyjdzrog.klikniety(*event,window))
+                if (wyjdzrog.klikniety(*event, window))
                     window.close();
             }
         }
@@ -250,12 +372,17 @@ int main()
         if (ekran == Ekran::Gra)
         {
             jedyny.rysuj(window);
+            drugi.rysuj(window);
             cofnij.rysuj(window);
             wyjdzrog.rysuj(window);
             window.draw(gra);
             for (auto &p : pociski)
             {
                 p.rysuj(window);
+            }
+            for (auto &a : asteroidy)
+            {
+                a.rysuj(window);
             }
         }
         window.display();
