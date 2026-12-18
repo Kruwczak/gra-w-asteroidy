@@ -4,7 +4,7 @@
 
 **Data:** 2026-12-18
 **Plik:** `src/main.cpp`
-**Status:** do naprawy
+**Status:** naprawione
 
 ### Objaw
 
@@ -26,17 +26,46 @@ for (auto &p : pociski)
 wykonuje się w każdej klatce. Każdy pocisk dostaje więc ten sam kierunek: ten,
 w którym gracz patrzy teraz, a nie ten z chwili strzału.
 
-Pocisk nie może lecieć inaczej, bo sam nie zna swojego kierunku. Konstruktor
-`Pocisk(sf::Vector2f pozycja)` przyjmuje tylko pozycję.
+Pocisk nie mógł lecieć inaczej, bo sam nie znał swojego kierunku. Konstruktor
+`Pocisk(sf::Vector2f pozycja)` przyjmował tylko pozycję.
 
-### Wskazówka do naprawy
+### Kod po naprawie
 
-Kierunek trzeba ustalić raz, w chwili strzału, i zapamiętać go w pocisku.
-Do przemyślenia:
+```cpp
+class Pocisk
+{
+public:
+    sf::CircleShape wielkosc;
+    sf::Vector2f predkosc;
+    Pocisk(sf::Vector2f pozycja, sf::Vector2f kierunek) : wielkosc({5.f}), predkosc({kierunek})
+    {
+        wielkosc.setFillColor(sf::Color::Red);
+        wielkosc.setPosition(pozycja);
+        sf::FloatRect w = wielkosc.getLocalBounds();
+        wielkosc.setOrigin(sf::Vector2(w.position + w.size / 2.f));
+    }
+    void ruch()
+    {
+        wielkosc.move(predkosc);
+    }
+    // ...
+};
+```
 
-- jakiego pola brakuje w klasie `Pocisk`?
-- skąd konstruktor ma wziąć jego wartość?
-- czy `Pocisk::ruch` nadal potrzebuje wtedy parametru?
+Strzał:
+
+```cpp
+pociski.emplace_back(jedyny.wylot(y),jedyny.kierunek(14.f));
+```
+
+Ruch w każdej klatce:
+
+```cpp
+for (auto &p : pociski)
+{
+    p.ruch();
+}
+```
 
 ### Wniosek
 
