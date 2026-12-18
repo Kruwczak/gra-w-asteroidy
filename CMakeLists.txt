@@ -14,5 +14,6 @@ FetchContent_Declare(SFML
     SYSTEM)
 FetchContent_MakeAvailable(SFML)
 
+add_compile_options(-Wall -Wextra)
 add_executable(asteroidy src/main.cpp)
 target_link_libraries(asteroidy PRIVATE SFML::Graphics)

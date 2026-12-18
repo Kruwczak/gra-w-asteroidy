@@ -2,6 +2,10 @@
 #include <iostream>
 #include <string>
 #include <vector>
+#include <random>
+
+
+
 enum class Ekran
 {
     Menu,
@@ -14,27 +18,32 @@ class Gracz
 private:
     sf::RectangleShape cialo;
     sf::RectangleShape niecialo;
+
 public:
-    Gracz() : cialo({50.f, 50.f}), niecialo({5.f,5.f})
+    Gracz() : cialo({50.f, 50.f}), niecialo({5.f, 5.f})
     {
         cialo.setFillColor(sf::Color(100, 0, 255));
-        cialo.setPosition(sf::Vector2f(400.f, 300.f));
-        niecialo.setPosition(sf::Vector2f(400.f,300.f));
+        cialo.setPosition(sf::Vector2f((float)(std::rand() % 750)+50.f, (float)(std::rand() % 550)+50.f));
+        niecialo.setPosition(sf::Vector2f(cialo.getPosition()));
         sf::FloatRect c = cialo.getLocalBounds();
         cialo.setOrigin(sf::Vector2(c.position + c.size / 2.f));
-        niecialo.setOrigin(sf::Vector2(c.position-sf::Vector2f(22.5f, 0.f) + c.size / 2.f));
+        niecialo.setOrigin(sf::Vector2(c.position - sf::Vector2f(22.5f, 0.f) + c.size / 2.f));
     }
-    sf::Vector2f kierunek(float y) {
-        return sf::Vector2f(y*sf::Vector2f(1,cialo.getRotation()+sf::degrees(270)));
+    sf::Vector2f kierunek(float y) const
+    {
+        return sf::Vector2f(y * sf::Vector2f(1, cialo.getRotation() + sf::degrees(270)));
     }
-    void ruch(float y) {
+    void ruch(float y)
+    {
         cialo.move(kierunek(y));
         niecialo.move(kierunek(y));
     }
-    const sf::Vector2f wylot(float y)  {
-        return cialo.getPosition()+kierunek(y)*2.5f;
+    sf::Vector2f wylot() const
+    {
+        return cialo.getPosition() + kierunek(1) * 25.f;
     }
-    void obrot(float x) {
+    void obrot(float x)
+    {
         cialo.rotate(sf::degrees(x));
         niecialo.rotate(sf::degrees(x));
     }
@@ -46,9 +55,11 @@ public:
 };
 class Pocisk
 {
-public:
+private:
     sf::CircleShape wielkosc;
     sf::Vector2f predkosc;
+
+public:
     Pocisk(sf::Vector2f pozycja, sf::Vector2f kierunek) : wielkosc({5.f}), predkosc({kierunek})
     {
         wielkosc.setFillColor(sf::Color::Red);
@@ -58,8 +69,16 @@ public:
     }
     void ruch()
     {
-        
+
         wielkosc.move(predkosc);
+    }
+    static void usuwanie(std::vector<Pocisk> &pociski, const sf::RenderWindow &window)
+    {
+        std::erase_if(pociski, [&window](const Pocisk &p)
+                      { return p.wielkosc.getPosition().x < 0 ||
+                               p.wielkosc.getPosition().x > window.getView().getSize().x ||
+                               p.wielkosc.getPosition().y < 0 ||
+                               p.wielkosc.getPosition().y > window.getView().getSize().y; });
     }
     void rysuj(sf::RenderWindow &window)
     {
@@ -85,17 +104,17 @@ struct Przycisk
         tekst.setPosition(pozycja + cialo.getSize() / 2.f);
     }
 
-    bool klikniety(const sf::Event &event)
+    bool klikniety(const sf::Event &event, const sf::RenderWindow &window)
     {
         if (const auto *mp = event.getIf<sf::Event::MouseButtonPressed>();
             mp && mp->button == sf::Mouse::Button::Left)
         {
-            wcisniety = cialo.getGlobalBounds().contains(sf::Vector2f(mp->position));
+            wcisniety = cialo.getGlobalBounds().contains(window.mapPixelToCoords(mp->position));
         }
         if (const auto *mr = event.getIf<sf::Event::MouseButtonReleased>();
             mr && mr->button == sf::Mouse::Button::Left)
         {
-            bool klik = wcisniety && cialo.getGlobalBounds().contains(sf::Vector2f(mr->position));
+            bool klik = wcisniety && cialo.getGlobalBounds().contains(window.mapPixelToCoords(mr->position));
             wcisniety = false;
             return klik;
         }
@@ -111,6 +130,7 @@ struct Przycisk
 
 int main()
 {
+    std::srand(static_cast<unsigned>(std::time(nullptr)));
     sf::RenderWindow window(sf::VideoMode({800u, 600u}), "Asteroidy");
     window.setFramerateLimit(60);
     sf::Font font;
@@ -121,10 +141,10 @@ int main()
     }
     sf::Clock zegar;
     sf::Text gra(font, "Granie", 60u);
-    gra.setFillColor(sf::Color::Green); // wypełnij tekst czerwonym kolorem
+    gra.setFillColor(sf::Color::Green);
     gra.setPosition(sf::Vector2f(sf::Vector2u(300.f, 20.f)));
     sf::Text informacja(font, "Informacja", 60u);
-    informacja.setFillColor(sf::Color::Green); // wypełnij tekst czerwonym kolorem
+    informacja.setFillColor(sf::Color::Green);
     informacja.setPosition(sf::Vector2f(sf::Vector2u(250, 20)));
     Przycisk start(font, "START", {300.f, 200.f});
     Przycisk info(font, "INFO", {300.f, 275.f});
@@ -160,10 +180,9 @@ int main()
 
             if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Space))
             {
-                float y=7;
                 if (zegar.getElapsedTime() > sf::seconds(0.2))
                 {
-                    pociski.emplace_back(jedyny.wylot(y),jedyny.kierunek(14.f));
+                    pociski.emplace_back(jedyny.wylot(), jedyny.kierunek(14.f));
                     zegar.restart();
                 }
             }
@@ -172,80 +191,74 @@ int main()
             {
                 p.ruch();
             }
-            
-            std::erase_if(pociski,[&window](const Pocisk &p)
-            {
-                return p.wielkosc.getPosition().x<0 
-                || p.wielkosc.getPosition().x>window.getSize().x 
-                || p.wielkosc.getPosition().y<0 
-                || p.wielkosc.getPosition().y>window.getSize().y;});
+            Pocisk::usuwanie(pociski, window);
         }
-    while (const std::optional event = window.pollEvent())
-    {
-        if (event->is<sf::Event::Closed>())
-            window.close();
+        while (const std::optional event = window.pollEvent())
+        {
+            if (event->is<sf::Event::Closed>())
+                window.close();
+            if (ekran == Ekran::Menu)
+            {
+                if (start.klikniety(*event,window))
+                {
+                    std::cout << "START!" << std::endl;
+                    ekran = Ekran::Gra;
+                }
+                if (info.klikniety(*event,window))
+                {
+                    std::cout << "INFO!" << std::endl;
+                    ekran = Ekran::Info;
+                }
+                if (wyjdz.klikniety(*event,window))
+                    window.close();
+            }
+            if (ekran == Ekran::Info)
+            {
+                if (cofnij.klikniety(*event,window))
+                {
+                    std::cout << "COFNIJ!" << std::endl;
+                    ekran = Ekran::Menu;
+                }
+                if (wyjdzrog.klikniety(*event,window))
+                    window.close();
+            }
+            if (ekran == Ekran::Gra)
+            {
+                if (cofnij.klikniety(*event,window))
+                {
+                    std::cout << "COFNIJ!" << std::endl;
+                    ekran = Ekran::Menu;
+                }
+                if (wyjdzrog.klikniety(*event,window))
+                    window.close();
+            }
+        }
+
+        window.clear(sf::Color::Black);
         if (ekran == Ekran::Menu)
         {
-            if (start.klikniety(*event))
-            {
-                std::cout << "START!" << std::endl;
-                ekran = Ekran::Gra;
-            }
-            if (info.klikniety(*event))
-            {
-                std::cout << "INFO!" << std::endl;
-                ekran = Ekran::Info;
-            }
-            if (wyjdz.klikniety(*event))
-                window.close();
+            start.rysuj(window);
+            info.rysuj(window);
+            wyjdz.rysuj(window);
         }
         if (ekran == Ekran::Info)
         {
-            if (cofnij.klikniety(*event))
-            {
-                std::cout << "COFNIJ!" << std::endl;
-                ekran = Ekran::Menu;
-            }
-            if (wyjdzrog.klikniety(*event))
-                window.close();
+            cofnij.rysuj(window);
+            wyjdzrog.rysuj(window);
+            window.draw(informacja);
         }
         if (ekran == Ekran::Gra)
         {
-            if (cofnij.klikniety(*event))
+            jedyny.rysuj(window);
+            cofnij.rysuj(window);
+            wyjdzrog.rysuj(window);
+            window.draw(gra);
+            for (auto &p : pociski)
             {
-                std::cout << "COFNIJ!" << std::endl;
-                ekran = Ekran::Menu;
+                p.rysuj(window);
             }
-            if (wyjdzrog.klikniety(*event))
-                window.close();
         }
+        window.display();
     }
-
-    window.clear(sf::Color::Black);
-    if (ekran == Ekran::Menu)
-    {
-        start.rysuj(window);
-        info.rysuj(window);
-        wyjdz.rysuj(window);
-    }
-    if (ekran == Ekran::Info)
-    {
-        cofnij.rysuj(window);
-        wyjdzrog.rysuj(window);
-        window.draw(informacja);
-    }
-    if (ekran == Ekran::Gra)
-    {
-        jedyny.rysuj(window);
-        cofnij.rysuj(window);
-        wyjdzrog.rysuj(window);
-        window.draw(gra);
-        for (auto &p : pociski)
-        {
-            p.rysuj(window);
-        }
-    }
-    window.display();
-}
-return 0;
+    return 0;
 }
