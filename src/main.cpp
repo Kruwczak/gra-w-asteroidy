@@ -19,9 +19,11 @@ private:
     sf::RectangleShape cialo;
     sf::RectangleShape niecialo;
     sf::Clock zegar;
+    sf::Clock czasodrodzenie;
 
 public:
     bool trafiony = false;
+    bool czasod = true;
     Gracz(float x, float y, sf::Color color) : cialo({50.f, 50.f}), niecialo({5.f, 5.f})
     {
         cialo.setFillColor(color);
@@ -53,6 +55,26 @@ public:
     {
         return cialo.getPosition();
     }
+    void odrodzenie()
+    {
+        if (czasod)
+        {
+            czasodrodzenie.restart();
+            czasod = false;
+        }
+        if (czasodrodzenie.getElapsedTime() > sf::seconds(5))
+        {
+            czasod = true;
+            cialo.setPosition(sf::Vector2f((float)(std::rand() % 700) + 50.f, (float)(std::rand() % 500) + 50.f));
+            niecialo.setPosition(sf::Vector2f(cialo.getPosition()));
+            trafiony = false;
+            czasodrodzenie.restart();
+        }
+        
+    }
+    bool moznaTrafic() const {
+            return !trafiony && czasodrodzenie.getElapsedTime() > sf::seconds(2);
+        }
     bool strzelanie()
     {
         if (zegar.getElapsedTime() > sf::seconds(0.2))
@@ -67,6 +89,8 @@ public:
     }
     void rysuj(sf::RenderWindow &window)
     {
+         if(!moznaTrafic() && czasodrodzenie.getElapsedTime().asMilliseconds() / 100 % 2 ==0)
+         return;
         window.draw(cialo);
         window.draw(niecialo);
     }
@@ -148,6 +172,7 @@ public:
     }
     void rysuj(sf::RenderWindow &window)
     {
+       
         window.draw(ksztalt);
     }
 };
@@ -205,6 +230,7 @@ int main()
         std::cout << "Failed to load font!" << std::endl;
         return 1;
     }
+    sf::Clock odrodzenie;
     sf::Text gra(font, "Granie", 60u);
     gra.setFillColor(sf::Color::Green);
     gra.setPosition(sf::Vector2f(sf::Vector2u(300.f, 20.f)));
@@ -338,7 +364,7 @@ int main()
                 }
                 for (auto &g : gracze)
                 {
-                    if ((p.pozycja() - g.pozycja()).length() < 32.f && !g.trafiony)
+                    if ((p.pozycja() - g.pozycja()).length() < 32.f && g.moznaTrafic())
                     {
                         p.trafiony = true;
                         g.trafiony = true;
@@ -346,7 +372,7 @@ int main()
                     }
                     for (auto &p2 : pociski)
                     {
-                        if ((p.pozycja() - p2.pozycja()).length() < 5.f && !g.trafiony && &p!=&p2)
+                        if ((p.pozycja() - p2.pozycja()).length() < 5.f && g.moznaTrafic() && &p != &p2)
                         {
                             p.trafiony = true;
                             p2.trafiony = true;
@@ -359,7 +385,7 @@ int main()
             {
                 for (auto &a : asteroidy)
                 {
-                    if ((g.pozycja() - a.pozycja()).length() < 45.f && !g.trafiony)
+                    if ((g.pozycja() - a.pozycja()).length() < 45.f && g.moznaTrafic())
                     {
                         g.trafiony = true;
                         a.trafiony = true;
@@ -368,12 +394,16 @@ int main()
                 }
                 for (auto &g2 : gracze)
                 {
-                    if ((g.pozycja() - g2.pozycja()).length() < 64.f && &g!=&g2 && !g.trafiony && !g2.trafiony)
+                    if ((g.pozycja() - g2.pozycja()).length() < 64.f && &g != &g2 && !g.trafiony && !g2.trafiony)
                     {
                         g.trafiony = true;
                         g2.trafiony = true;
                         break;
                     }
+                }
+                if (g.trafiony)
+                {
+                    g.odrodzenie();
                 }
             }
 
@@ -383,6 +413,7 @@ int main()
                           { return p.trafiony; });
             Pocisk::usuwanie(pociski, window);
         }
+
         while (const std::optional event = window.pollEvent())
         {
             if (event->is<sf::Event::Closed>())
@@ -440,10 +471,14 @@ int main()
         if (ekran == Ekran::Gra)
         {
             if (!jedyny.trafiony)
+            {
                 jedyny.rysuj(window);
-            if (!drugi.trafiony)
+            }
+                if (!drugi.trafiony)
+                {
                 drugi.rysuj(window);
-            cofnij.rysuj(window);
+            }
+                cofnij.rysuj(window);
             wyjdzrog.rysuj(window);
             window.draw(gra);
             for (auto &p : pociski)
