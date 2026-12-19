@@ -21,6 +21,7 @@ private:
     sf::Clock zegar;
 
 public:
+    bool trafiony = false;
     Gracz(float x, float y, sf::Color color) : cialo({50.f, 50.f}), niecialo({5.f, 5.f})
     {
         cialo.setFillColor(color);
@@ -77,6 +78,7 @@ private:
     sf::Vector2f predkosc;
 
 public:
+    bool trafiony = false;
     Pocisk(sf::Vector2f pozycja, sf::Vector2f kierunek) : wielkosc({5.f}), predkosc({kierunek})
     {
         wielkosc.setFillColor(sf::Color::Red);
@@ -97,6 +99,10 @@ public:
                                p.wielkosc.getPosition().y < 0 ||
                                p.wielkosc.getPosition().y > window.getView().getSize().y; });
     }
+    sf::Vector2f pozycja() const
+    {
+        return wielkosc.getPosition();
+    }
     void rysuj(sf::RenderWindow &window)
     {
         window.draw(wielkosc);
@@ -109,6 +115,7 @@ private:
     sf::ConvexShape ksztalt;
 
 public:
+    bool trafiony = false;
     Asteroida(float x, float y)
     {
         ksztalt.setPointCount(11);
@@ -244,8 +251,10 @@ int main()
                 break;
             }
         }
-        for (auto &g : gracze) {
-            if((nowy.pozycja() - g.pozycja()).length() < 72.f) {
+        for (auto &g : gracze)
+        {
+            if ((nowy.pozycja() - g.pozycja()).length() < 72.f)
+            {
                 wolne = false;
                 break;
             }
@@ -259,60 +268,119 @@ int main()
     {
         if (ekran == Ekran::Gra)
         {
-            if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::W))
+            if (!jedyny.trafiony)
             {
-                jedyny.ruch(7);
-            }
+                if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::W))
+                {
+                    jedyny.ruch(7);
+                }
 
-            if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::A))
-            {
-                jedyny.obrot(-15);
-            }
+                if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::A))
+                {
+                    jedyny.obrot(-3);
+                }
 
-            if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::S))
-            {
-                jedyny.ruch(-7);
-            }
+                if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::S))
+                {
+                    jedyny.ruch(-7);
+                }
 
-            if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::D))
-            {
-                jedyny.obrot(15);
-            }
+                if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::D))
+                {
+                    jedyny.obrot(3);
+                }
 
-            if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Space) && jedyny.strzelanie())
-            {
+                if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Space) && jedyny.strzelanie())
+                {
                     pociski.emplace_back(jedyny.wylot(), jedyny.kierunek(14.f));
+                }
             }
             // 2 gracz##################################################################################################
-            if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Up))
+            if (!drugi.trafiony)
             {
-                drugi.ruch(7);
-            }
+                if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Up))
+                {
+                    drugi.ruch(7);
+                }
 
-            if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Left))
-            {
-                drugi.obrot(-15);
-            }
+                if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Left))
+                {
+                    drugi.obrot(-3);
+                }
 
-            if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Down))
-            {
-                drugi.ruch(-7);
-            }
+                if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Down))
+                {
+                    drugi.ruch(-7);
+                }
 
-            if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Right))
-            {
-                drugi.obrot(15);
-            }
+                if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Right))
+                {
+                    drugi.obrot(3);
+                }
 
-            if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::P) && drugi.strzelanie())
-            {
+                if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::P) && drugi.strzelanie())
+                {
                     pociski.emplace_back(drugi.wylot(), drugi.kierunek(14.f));
+                }
             }
 
             for (auto &p : pociski)
             {
                 p.ruch();
+                for (auto &a : asteroidy)
+                {
+                    if ((p.pozycja() - a.pozycja()).length() < 29.f)
+                    {
+                        p.trafiony = true;
+                        a.trafiony = true;
+                        break;
+                    }
+                }
+                for (auto &g : gracze)
+                {
+                    if ((p.pozycja() - g.pozycja()).length() < 32.f && !g.trafiony)
+                    {
+                        p.trafiony = true;
+                        g.trafiony = true;
+                        break;
+                    }
+                    for (auto &p2 : pociski)
+                    {
+                        if ((p.pozycja() - p2.pozycja()).length() < 5.f && !g.trafiony && &p!=&p2)
+                        {
+                            p.trafiony = true;
+                            p2.trafiony = true;
+                            break;
+                        }
+                    }
+                }
             }
+            for (auto &g : gracze)
+            {
+                for (auto &a : asteroidy)
+                {
+                    if ((g.pozycja() - a.pozycja()).length() < 45.f && !g.trafiony)
+                    {
+                        g.trafiony = true;
+                        a.trafiony = true;
+                        break;
+                    }
+                }
+                for (auto &g2 : gracze)
+                {
+                    if ((g.pozycja() - g2.pozycja()).length() < 64.f && &g!=&g2 && !g.trafiony && !g2.trafiony)
+                    {
+                        g.trafiony = true;
+                        g2.trafiony = true;
+                        break;
+                    }
+                }
+            }
+
+            std::erase_if(asteroidy, [](const Asteroida &a)
+                          { return a.trafiony; });
+            std::erase_if(pociski, [](const Pocisk &p)
+                          { return p.trafiony; });
             Pocisk::usuwanie(pociski, window);
         }
         while (const std::optional event = window.pollEvent())
@@ -371,8 +439,10 @@ int main()
         }
         if (ekran == Ekran::Gra)
         {
-            jedyny.rysuj(window);
-            drugi.rysuj(window);
+            if (!jedyny.trafiony)
+                jedyny.rysuj(window);
+            if (!drugi.trafiony)
+                drugi.rysuj(window);
             cofnij.rysuj(window);
             wyjdzrog.rysuj(window);
             window.draw(gra);
