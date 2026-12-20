@@ -38,6 +38,9 @@ public:
     {
         return sf::Vector2f(y * sf::Vector2f(1, cialo.getRotation() + sf::degrees(270)));
     }
+    sf::Color kolor() {
+        return cialo.getFillColor();
+    }
     void ruch(float y)
     {
         cialo.move(kierunek(y));
@@ -60,7 +63,7 @@ public:
     {
         punkty += ilosc;
     }
-    unsigned int ilepunktow()
+    unsigned int ilepunktow() const
     {
         return punkty;
     }
@@ -248,8 +251,6 @@ int main()
     gra.setFillColor(sf::Color::Green);
     gra.setPosition(sf::Vector2f(sf::Vector2u(300.f, 20.f)));
     sf::Text informacja(font, "Informacja", 60u);
-    
-    
 
     informacja.setFillColor(sf::Color::Green);
     informacja.setPosition(sf::Vector2f(sf::Vector2u(250, 20)));
@@ -309,10 +310,10 @@ int main()
     punkty.reserve(gracze.size());
     for (int i = 0; i < (int)gracze.size(); i++)
     {
-        std::string graczjaki = "Gracz " + std::to_string(i+1) + ": ";
+        std::string graczjaki = "Gracz " + std::to_string(i + 1) + ": ";
         punkty.emplace_back(font, graczjaki, 20u);
-        punkty[i].setFillColor(sf::Color::Green);
-        punkty[i].setPosition(sf::Vector2f(sf::Vector2u(650.f, (20.f*i))));
+        punkty[i].setFillColor(gracze[i].kolor());
+        punkty[i].setPosition(sf::Vector2f(650.f, 20.f * i));
     }
     while (window.isOpen())
     {
@@ -452,10 +453,11 @@ int main()
             std::erase_if(pociski, [](const Pocisk &p)
                           { return p.trafiony; });
             Pocisk::usuwanie(pociski, window);
-                for(int i=0; i<(int)punkty.size(); i++) {
-                std::string napis = "Gracz " + std::to_string(i+1) + ": " + std::to_string(gracze[i].ilepunktow());
+            for (int i = 0; i < (int)punkty.size(); i++)
+            {
+                std::string napis = "Gracz " + std::to_string(i + 1) + ": " + std::to_string(gracze[i].ilepunktow());
                 punkty[i].setString(napis);
-                }
+            }
         }
 
         while (const std::optional event = window.pollEvent())
@@ -514,6 +516,8 @@ int main()
         }
         if (ekran == Ekran::Gra)
         {
+            for (int i = 0; i < (int)punkty.size(); i++)
+                window.draw(punkty[i]);
             if (!jedyny.trafiony)
             {
                 jedyny.rysuj(window);
@@ -525,8 +529,7 @@ int main()
             cofnij.rysuj(window);
             wyjdzrog.rysuj(window);
             window.draw(gra);
-            for(int i=0; i<(int)punkty.size(); i++)
-            window.draw(punkty[i]);
+            
             for (auto &p : pociski)
             {
                 p.rysuj(window);
