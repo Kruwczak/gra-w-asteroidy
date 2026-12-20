@@ -20,6 +20,7 @@ private:
     sf::RectangleShape niecialo;
     sf::Clock zegar;
     sf::Clock czasodrodzenie;
+    unsigned int punkty = 0;
 
 public:
     bool trafiony = false;
@@ -55,6 +56,14 @@ public:
     {
         return cialo.getPosition();
     }
+    void dodaniepunktow(unsigned int ilosc)
+    {
+        punkty += ilosc;
+    }
+    unsigned int ilepunktow()
+    {
+        return punkty;
+    }
     void odrodzenie()
     {
         if (czasod)
@@ -70,11 +79,11 @@ public:
             trafiony = false;
             czasodrodzenie.restart();
         }
-        
     }
-    bool moznaTrafic() const {
-            return !trafiony && czasodrodzenie.getElapsedTime() > sf::seconds(2);
-        }
+    bool moznaTrafic() const
+    {
+        return !trafiony && czasodrodzenie.getElapsedTime() > sf::seconds(2);
+    }
     bool strzelanie()
     {
         if (zegar.getElapsedTime() > sf::seconds(0.2))
@@ -89,8 +98,8 @@ public:
     }
     void rysuj(sf::RenderWindow &window)
     {
-         if(!moznaTrafic() && czasodrodzenie.getElapsedTime().asMilliseconds() / 100 % 2 ==0)
-         return;
+        if (!moznaTrafic() && czasodrodzenie.getElapsedTime().asMilliseconds() / 100 % 2 == 0)
+            return;
         window.draw(cialo);
         window.draw(niecialo);
     }
@@ -100,10 +109,11 @@ class Pocisk
 private:
     sf::CircleShape wielkosc;
     sf::Vector2f predkosc;
+    int nalezydo;
 
 public:
     bool trafiony = false;
-    Pocisk(sf::Vector2f pozycja, sf::Vector2f kierunek) : wielkosc({5.f}), predkosc({kierunek})
+    Pocisk(sf::Vector2f pozycja, sf::Vector2f kierunek, int numer) : wielkosc({5.f}), predkosc({kierunek}), nalezydo(numer)
     {
         wielkosc.setFillColor(sf::Color::Red);
         wielkosc.setPosition(pozycja);
@@ -126,6 +136,10 @@ public:
     sf::Vector2f pozycja() const
     {
         return wielkosc.getPosition();
+    }
+    int wlasciciel() const
+    {
+        return nalezydo;
     }
     void rysuj(sf::RenderWindow &window)
     {
@@ -172,7 +186,7 @@ public:
     }
     void rysuj(sf::RenderWindow &window)
     {
-       
+
         window.draw(ksztalt);
     }
 };
@@ -230,11 +244,13 @@ int main()
         std::cout << "Failed to load font!" << std::endl;
         return 1;
     }
-    sf::Clock odrodzenie;
     sf::Text gra(font, "Granie", 60u);
     gra.setFillColor(sf::Color::Green);
     gra.setPosition(sf::Vector2f(sf::Vector2u(300.f, 20.f)));
     sf::Text informacja(font, "Informacja", 60u);
+    
+    
+
     informacja.setFillColor(sf::Color::Green);
     informacja.setPosition(sf::Vector2f(sf::Vector2u(250, 20)));
     Przycisk start(font, "START", {300.f, 200.f});
@@ -244,7 +260,6 @@ int main()
     Przycisk cofnij(font, "COFNIJ", {590.f, 540.f});
     std::vector<Asteroida> asteroidy;
     std::vector<Gracz> gracze;
-
     std::vector<Pocisk> pociski;
     Ekran ekran = Ekran::Menu;
 
@@ -290,6 +305,15 @@ int main()
     }
     Gracz &jedyny = gracze[0];
     Gracz &drugi = gracze[1];
+    std::vector<sf::Text> punkty;
+    punkty.reserve(gracze.size());
+    for (int i = 0; i < (int)gracze.size(); i++)
+    {
+        std::string graczjaki = "Gracz " + std::to_string(i+1) + ": ";
+        punkty.emplace_back(font, graczjaki, 20u);
+        punkty[i].setFillColor(sf::Color::Green);
+        punkty[i].setPosition(sf::Vector2f(sf::Vector2u(650.f, (20.f*i))));
+    }
     while (window.isOpen())
     {
         if (ekran == Ekran::Gra)
@@ -318,7 +342,7 @@ int main()
 
                 if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Space) && jedyny.strzelanie())
                 {
-                    pociski.emplace_back(jedyny.wylot(), jedyny.kierunek(14.f));
+                    pociski.emplace_back(jedyny.wylot(), jedyny.kierunek(14.f), 0);
                 }
             }
             // 2 gracz##################################################################################################
@@ -346,7 +370,7 @@ int main()
 
                 if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::P) && drugi.strzelanie())
                 {
-                    pociski.emplace_back(drugi.wylot(), drugi.kierunek(14.f));
+                    pociski.emplace_back(drugi.wylot(), drugi.kierunek(14.f), 1);
                 }
             }
 
@@ -355,29 +379,34 @@ int main()
                 p.ruch();
                 for (auto &a : asteroidy)
                 {
-                    if ((p.pozycja() - a.pozycja()).length() < 29.f)
+                    if ((p.pozycja() - a.pozycja()).length() < 29.f && !a.trafiony && !p.trafiony)
                     {
                         p.trafiony = true;
                         a.trafiony = true;
+                        gracze[p.wlasciciel()].dodaniepunktow(100);
                         break;
                     }
                 }
                 for (auto &g : gracze)
                 {
-                    if ((p.pozycja() - g.pozycja()).length() < 32.f && g.moznaTrafic())
+                    if ((p.pozycja() - g.pozycja()).length() < 32.f && !g.trafiony && !p.trafiony)
                     {
                         p.trafiony = true;
-                        g.trafiony = true;
+                        if (g.moznaTrafic())
+                        {
+                            g.trafiony = true;
+                            gracze[p.wlasciciel()].dodaniepunktow(500);
+                        }
                         break;
                     }
-                    for (auto &p2 : pociski)
+                }
+                for (auto &p2 : pociski)
+                {
+                    if ((p.pozycja() - p2.pozycja()).length() < 5.f && &p != &p2 && !p.trafiony && !p2.trafiony)
                     {
-                        if ((p.pozycja() - p2.pozycja()).length() < 5.f && g.moznaTrafic() && &p != &p2)
-                        {
-                            p.trafiony = true;
-                            p2.trafiony = true;
-                            break;
-                        }
+                        p.trafiony = true;
+                        p2.trafiony = true;
+                        break;
                     }
                 }
             }
@@ -385,10 +414,12 @@ int main()
             {
                 for (auto &a : asteroidy)
                 {
-                    if ((g.pozycja() - a.pozycja()).length() < 45.f && g.moznaTrafic())
+                    if ((g.pozycja() - a.pozycja()).length() < 45.f && !g.trafiony && !a.trafiony)
                     {
-                        g.trafiony = true;
+                        if (g.moznaTrafic())
+                            g.trafiony = true;
                         a.trafiony = true;
+                        g.dodaniepunktow(100);
                         break;
                     }
                 }
@@ -396,8 +427,17 @@ int main()
                 {
                     if ((g.pozycja() - g2.pozycja()).length() < 64.f && &g != &g2 && !g.trafiony && !g2.trafiony)
                     {
-                        g.trafiony = true;
-                        g2.trafiony = true;
+                        if (g.moznaTrafic())
+                        {
+                            g.trafiony = true;
+                            g2.dodaniepunktow(500);
+                        }
+                        if (g2.moznaTrafic())
+                        {
+                            g2.trafiony = true;
+                            g.dodaniepunktow(500);
+                        }
+
                         break;
                     }
                 }
@@ -412,6 +452,10 @@ int main()
             std::erase_if(pociski, [](const Pocisk &p)
                           { return p.trafiony; });
             Pocisk::usuwanie(pociski, window);
+                for(int i=0; i<(int)punkty.size(); i++) {
+                std::string napis = "Gracz " + std::to_string(i+1) + ": " + std::to_string(gracze[i].ilepunktow());
+                punkty[i].setString(napis);
+                }
         }
 
         while (const std::optional event = window.pollEvent())
@@ -474,13 +518,15 @@ int main()
             {
                 jedyny.rysuj(window);
             }
-                if (!drugi.trafiony)
-                {
+            if (!drugi.trafiony)
+            {
                 drugi.rysuj(window);
             }
-                cofnij.rysuj(window);
+            cofnij.rysuj(window);
             wyjdzrog.rysuj(window);
             window.draw(gra);
+            for(int i=0; i<(int)punkty.size(); i++)
+            window.draw(punkty[i]);
             for (auto &p : pociski)
             {
                 p.rysuj(window);
